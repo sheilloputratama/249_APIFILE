@@ -59,3 +59,50 @@ async function register(req, res) {
     }
 }
 
+async function login(req, res) {
+    const { email, password } = req.body || {};
+
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+        return res.status(400).json({
+            message: "Email dan password wajib diisi."
+        });
+    }
+
+    if (!process.env.JWT_SECRET) {
+        return res.status(500).json({
+            message: "JWT_SECRET belum dikonfigurasi."
+        });
+    }
+
+    try {
+        const penulis = await Penulis.findOne({
+            where: { email: email.trim() }
+        });
+
+        if (!penulis || !(await bcrypt.compare(password, penulis.password))) {
+            return res.status(401).json({
+                message: "Email atau password salah."
+            });
+        }
+
+        const token = jwt.sign(
+            { id: penulis.id, email: penulis.email },
+            process.env.JWT_SECRET,
+            { expiresIn: "1d" }
+        );
+
+        return res.status(200).json({
+            message: "Login berhasil.",
+            token
+        });
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
+    }
+}
+
+module.exports = {
+    register,
+    login
+};
